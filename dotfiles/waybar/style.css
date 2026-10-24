@@ -1,0 +1,55 @@
+/* Same colors as the old swaybar block in the sway config */
+* {
+    font-family: "DejaVu Sans Mono";
+    font-size: 10pt;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+
+window#waybar {
+    background: #2f343f;
+    color: #f3f4f5;
+}
+
+#workspaces button {
+    padding: 0 6px;
+    background: #2f343f;
+    color: #676E7D;
+}
+
+#workspaces button.focused {
+    color: #f3f4f5;
+}
+
+#workspaces button.urgent {
+    background: #E53935;
+    color: #f3f4f5;
+}
+
+#mode {
+    padding: 0 6px;
+    background: #E53935;
+}
+
+/* Status modules, separated like i3status's blocks */
+#pulseaudio,
+#network,
+#battery,
+#disk,
+#cpu,
+#memory,
+#clock {
+    padding: 0 8px;
+    border-left: 1px solid #757575;
+}
+
+#pulseaudio.muted,
+#network.disconnected,
+#battery.warning:not(.charging) {
+    color: #FFA726;
+}
+
+#battery.critical:not(.charging) {
+    color: #E53935;
+}

@@ -1,0 +1,60 @@
+// Replaces i3status. Started by sway via `swaybar_command` in the sway config.
+{
+    "position": "top",
+    "modules-left": ["sway/workspaces", "sway/mode"],
+    "modules-right": [
+        "pulseaudio",
+        "network",
+        "battery",
+        "disk",
+        "cpu",
+        "memory",
+        "clock"
+    ],
+
+    "sway/workspaces": {
+        "disable-scroll": true
+    },
+    "sway/mode": {
+        "format": "{}"
+    },
+    // Updates on its own when the volume changes, so the volume keys no longer
+    // need to signal the bar.
+    "pulseaudio": {
+        "format": "♪ {volume}%",
+        "format-muted": "♪ muted",
+        "on-click": "pactl set-sink-mute @DEFAULT_SINK@ toggle"
+    },
+    "network": {
+        "format-wifi": "W: {essid} ({signalStrength}%) {ipaddr}",
+        "format-ethernet": "E: {ipaddr}",
+        "format-disconnected": "down",
+        "tooltip-format": "{ifname}: {ipaddr}/{cidr} via {gwaddr}"
+    },
+    // Hidden on machines without a battery
+    "battery": {
+        "format": "BAT {capacity}% {time}",
+        "format-charging": "CHR {capacity}% {time}",
+        "format-full": "FULL {capacity}%",
+        "format-time": "{H}:{m}",
+        "states": {
+            "warning": 20,
+            "critical": 10
+        }
+    },
+    "disk": {
+        "path": "/",
+        "format": "/ {free}"
+    },
+    "cpu": {
+        "format": "load {load:0.2f}"
+    },
+    "memory": {
+        "format": "mem {used:0.1f}G/{total:0.1f}G"
+    },
+    "clock": {
+        "format": "{:%Y-%m-%d %H:%M:%S}",
+        "interval": 1,
+        "tooltip-format": "<tt>{calendar}</tt>"
+    }
+}

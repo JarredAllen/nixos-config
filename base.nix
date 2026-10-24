@@ -1,0 +1,203 @@
+# A base with all the things I want on every system.
+{ config, pkgs, lib, ... }:
+
+let
+  user = "jarred";
+  group = config.users.users.${user}.group;
+  home = config.users.users.${user}.home;
+  xdg = import ./xdg.nix;
+
+  # "a/b/c" -> [ "a" "a/b" "a/b/c" ], so each level can be created as the user
+  ancestorsAndSelf =
+    path:
+    let
+      parts = lib.splitString "/" path;
+    in
+    lib.genList (n: lib.concatStringsSep "/" (lib.take (n + 1) parts)) (lib.length parts);
+
+  # deploy.sh curls this from master; pin it instead.
+  zsh = pkgs.fetchurl {
+    url = "https://raw.githubusercontent.com/rupa/z/v1.12/z.sh";
+    sha256 = "0wpbkfwg53czjlwk3kr7sbvvxwmgksvv58yxxz4svlbxdfbwajx7";
+  };
+
+  # All my preferred vim plugins
+  local-vimrc = pkgs.vimUtils.buildVimPlugin {
+    pname = "local_vimrc";
+    version = "2.2.9";
+    src = pkgs.fetchFromGitHub {
+      owner = "LucHermitte";
+      repo = "local_vimrc";
+      rev = "2.2.9";
+      sha256 = "1vba2l8gzy0xmihr4g7z3rpjpfh8k740ah1jcmay41zninbmsppz";
+    };
+    dependencies = [ pkgs.vimPlugins.lh-vim-lib ];
+  };
+  vimPack = pkgs.vimUtils.packDir {
+    dotfiles.start = with pkgs.vimPlugins; [
+      lh-vim-lib
+      local-vimrc
+      vim-surround
+      vim-repeat
+      vimtex
+      vim-autoformat
+      julia-vim
+      coc-nvim
+      vim-fugitive
+      vim-rhubarb
+      vim-gitgutter
+      vimspector
+      markdown-preview-nvim
+      coc-clangd
+      coc-json
+      coc-pyright
+      coc-rust-analyzer
+    ];
+  };
+
+  # Read-only symlinks into the Nix store, refreshed on every activation.
+  links = {
+    ".bash_aliases" = ./dotfiles/bash_aliases;
+    ".bashrc" = ./dotfiles/bashrc;
+    ".gitconfig" = ./dotfiles/gitconfig;
+    ".inputrc" = ./dotfiles/inputrc;
+    ".tmux.conf" = ./dotfiles/tmux.conf;
+    ".vimrc" = ./dotfiles/vimrc;
+    "${xdg.configHome}/foot" = ./dotfiles/foot;
+    "${xdg.configHome}/git" = ./dotfiles/git;
+    "${xdg.configHome}/gdb" = ./dotfiles/gdb;
+    "${xdg.configHome}/ripgrep.conf" = ./dotfiles/ripgrep.conf;
+    "${xdg.configHome}/sway" = ./dotfiles/sway;
+    "${xdg.configHome}/waybar" = ./dotfiles/waybar;
+    ".vim/after" = ./dotfiles/vim/after;
+    ".vim/pack" = "${vimPack}/pack";
+    "bin/clean-empty-dirs.py" = ./dotfiles/bin/clean-empty-dirs.py;
+    "bin/z.sh" = zsh;
+  };
+in
+{
+  imports = [ ./persistence.nix ];
+
+  users.users.${user} = {
+    isNormalUser = true;
+    extraGroups = [
+    "wheel"
+    "docker"
+    ];
+  };
+
+  environment.systemPackages = with pkgs; [
+    actionlint
+    bat
+    bubblewrap
+    cargo-binutils
+    cargo-deb
+    cargo-outdated
+    cargo-udeps
+    (lib.lowPrio clang)
+    cowsay
+    curl
+    difftastic
+    fd
+    file
+    fortune
+    gcc
+    gdb
+    git
+    graphviz
+    imagemagick
+    llvm
+    lz4
+    mergiraf
+    musl.dev
+    nodejs
+    python3
+    (lib.lowPrio python314)
+    ripgrep
+    ruff
+    rustup
+    sd
+    slurp
+    swappy
+    taplo
+    tmux
+    unzip
+    vim-full
+    waybar
+    yq
+    zip
+    zstd
+  ];
+
+  fonts.packages = [ pkgs.dejavu_fonts ];
+
+ # git-lfs, with its filters in the system gitconfig (`git lfs install` would
+ # try to write to the read-only ~/.gitconfig)
+ programs.git = {
+   enable = true;
+   lfs.enable = true;
+ };
+
+ # install_docker_engine
+ virtualisation.docker.enable = true;
+
+ # Keep rustup's toolchains and cargo's registry with other persisted data
+ #
+ # TODO Migrate to proper XDG configuration once supported.
+ environment.sessionVariables = {
+   RUSTUP_HOME = "$HOME/${xdg.dataHome}/rustup";
+   CARGO_HOME = "$HOME/${xdg.dataHome}/cargo";
+ };
+ # For anything installed with `cargo install`
+ environment.extraInit = ''
+   export PATH="$PATH:$CARGO_HOME/bin"
+ '';
+
+ programs.sway.enable = true;
+
+ # Boot to a login prompt that starts sway after logging in
+ services.greetd = {
+   enable = true;
+   settings.default_session.command = "${pkgs.tuigreet}/bin/tuigreet --time --remember --cmd sway";
+ };
+
+ # Autostarted by the sway config
+ programs.firefox.enable = true;
+ programs.thunderbird.enable = true;
+
+ # Point programs that follow the XDG base directory spec at the same paths the
+ # dotfiles are linked into and persistence.nix persists.
+ environment.sessionVariables = {
+   XDG_CONFIG_HOME = "$HOME/${xdg.configHome}";
+   XDG_DATA_HOME = "$HOME/${xdg.dataHome}";
+   XDG_STATE_HOME = "$HOME/${xdg.stateHome}";
+   XDG_CACHE_HOME = "$HOME/${xdg.cacheHome}";
+   # gdb doesn't follow the spec on its own
+   GDBHISTFILE = "$HOME/${xdg.stateHome}/gdb/history";
+ };
+
+ systemd.tmpfiles.rules =
+   # Create directories as the user (tmpfiles would otherwise create them as root)
+   map (dir: "d ${home}/${dir} 0755 ${user} ${group} -") (
+     lib.unique (
+       lib.concatMap ancestorsAndSelf [
+         xdg.configHome
+         xdg.dataHome
+         xdg.stateHome
+         xdg.cacheHome
+         "${xdg.stateHome}/gdb" # gdb won't create its history file's directory
+         ".vim"
+         "bin"
+       ]
+     )
+   )
+   ++ lib.mapAttrsToList (path: src: "L+ ${home}/${path} - - - - ${src}") links
+   ++ [
+     # tmux.conf sources this; create it empty so tmux doesn't warn
+     "f ${home}/${xdg.configHome}/tmux.local.conf 0644 ${user} ${group} -"
+   ];
+
+ hardware.enableRedistributableFirmware = true;
+
+ system.stateVersion = "26.05";
+}

@@ -1,0 +1,162 @@
+# Make disk reset to its configured state on every boot: / is a tmpfs, and
+# only the paths below survive, bind-mounted from the disk at /persist. Each
+# machine sets fileSystems."/persist"'s device (the VM uses its own disk).
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+
+let
+  cfg = config.persistence;
+  user = "jarred";
+  group = config.users.users.${user}.group;
+  # Not config.users.users.${user}.home: fileSystems can't depend on users
+  # (infinite recursion)
+  home = "/home/${user}";
+  xdg = import ./xdg.nix;
+
+  # Programs that don't follow XDG_CONFIG_HOME get their preferred path linked into XDG_DATA_HOME.
+  dataLinks = {
+    "${xdg.configHome}/mozilla" = "mozilla"; # Firefox
+    "${xdg.configHome}/thunderbird" = "thunderbird";
+  };
+
+  # "a/b/c" -> [ "a" "a/b" ], the directories above a path
+  ancestors =
+    path:
+    let
+      parts = lib.splitString "/" path;
+    in
+    lib.genList (n: lib.concatStringsSep "/" (lib.take (n + 1) parts)) (lib.length parts - 1);
+
+  tmpfsRoot = {
+    device = "tmpfs";
+    fsType = "tmpfs";
+    options = [ "mode=755" ];
+  };
+  binds = lib.genAttrs (map (path: "${home}/${path}") cfg.home ++ cfg.system) (target: {
+    device = "/persist${target}";
+    fsType = "none";
+    options = [ "bind" ];
+  });
+in
+{
+  options.persistence = {
+    home = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      description = "Paths in the user's home that survive reboots.";
+    };
+    system = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      description = "System directories that survive reboots.";
+    };
+  };
+
+  config = {
+    # Programs following the XDG base directory spec keep their data and state
+    # here. Config and cache are not persisted: config comes from the NixOS
+    # configuration.
+    persistence.home = [
+      "Documents"
+      "Music"
+      "Pictures"
+      "Videos"
+      ".ssh"
+      ".gnupg"
+      xdg.dataHome
+      xdg.stateHome
+    ];
+    persistence.system = [
+      # Without these (and machine-id), `journalctl -b -1` has nothing to show
+      "/var/log/journal"
+      # Timer stamps, the random seed, backlight levels
+      "/var/lib/systemd"
+    ]
+    ++ lib.optional config.virtualisation.docker.enable "/var/lib/docker"
+    ++ lib.optional config.networking.networkmanager.enable "/etc/NetworkManager/system-connections"
+    ++ lib.optional config.hardware.bluetooth.enable "/var/lib/bluetooth";
+
+    fileSystems = {
+      "/" = tmpfsRoot;
+      "/persist".neededForBoot = true;
+      # The installer puts the store here (see ps-dev.nix)
+      "/nix" = {
+        device = "/persist/nix";
+        fsType = "none";
+        options = [ "bind" ];
+      };
+    }
+    // binds;
+
+    # The VM ignores fileSystems above, and uses its own disk and the host's
+    # store instead.
+    virtualisation.vmVariant =
+      { config, ... }:
+      {
+        virtualisation.fileSystems = {
+          "/" = lib.mkForce tmpfsRoot;
+          "/persist" = {
+            device = config.virtualisation.rootDevice;
+            fsType = "ext4";
+            neededForBoot = true;
+          };
+        }
+        // binds;
+      };
+
+    # Keeps users' and groups' IDs stable across reboots. Linked rather than
+    # bind-mounted: a bind mount here would be needed in stage 1, which fails
+    # if /persist doesn't have it yet (e.g. a fresh VM disk).
+    system.activationScripts.persistNixos = ''
+      install -d /persist/var/lib/nixos
+      if [ ! -L /var/lib/nixos ]; then
+        if [ -d /var/lib/nixos ]; then
+          cp -an /var/lib/nixos/. /persist/var/lib/nixos/
+          rm -rf /var/lib/nixos
+        fi
+        mkdir -p /var/lib
+        ln -s /persist/var/lib/nixos /var/lib/nixos
+      fi
+    '';
+    system.activationScripts.users.deps = [ "persistNixos" ];
+
+    # Generated on first boot, then kept so the journal and anything else keyed
+    # on it carry over
+    environment.etc.machine-id.source = "/persist/etc/machine-id";
+    system.activationScripts.persistMachineId = ''
+      install -d /persist/etc
+      if [ ! -s /persist/etc/machine-id ]; then
+        ${pkgs.systemd}/bin/systemd-id128 new > /persist/etc/machine-id
+      fi
+    '';
+    system.activationScripts.etc.deps = [ "persistMachineId" ];
+
+    # Create the bind mount sources, and the mount points' parents as the
+    # user, before systemd mounts them (it would otherwise create them as root).
+    system.activationScripts.persistence = {
+      deps = [ "users" ];
+      text =
+        lib.concatMapStrings
+          (dir: ''
+            install -d -o ${user} -g ${group} ${dir}
+          '')
+          (map (path: "${home}/${path}") (lib.unique (lib.concatMap ancestors cfg.home)))
+        # 0700 for ~/.ssh and ~/.gnupg, which complain otherwise
+        + lib.concatMapStrings (dir: ''
+          install -d -m 0700 -o ${user} -g ${group} ${dir}
+        '') (map (path: "/persist${home}/${path}") cfg.home)
+        + lib.concatMapStrings (dir: ''
+          install -d /persist${dir} ${dir}
+        '') cfg.system;
+    };
+
+    systemd.tmpfiles.rules = lib.concatLists (
+      lib.mapAttrsToList (path: dir: [
+        "d ${home}/${xdg.dataHome}/${dir} 0700 ${user} ${group} -"
+        "L+ ${home}/${path} - - - - ${home}/${xdg.dataHome}/${dir}"
+      ]) dataLinks
+    );
+  };
+}
