@@ -118,6 +118,7 @@ in
     gcc
     gdb
     gh
+    gimp
     graphviz
     helix
     hexedit
@@ -125,6 +126,7 @@ in
     iperf3
     jdk21
     jq
+    libreoffice
     libnotify # notify-send, for `alert` and `timer` in bash_aliases
     libtool
     llvm
@@ -157,12 +159,16 @@ in
     typst
     unzip
     valgrind
+    vlc
     vim-full
     waybar
+    wineWow64Packages.stable
+    winetricks
     wireguard-tools
     yq
     zig
     zip
+    zoom-us
     zstd
   ];
 
@@ -180,6 +186,12 @@ in
  programs.wireshark = {
    enable = true;
    package = pkgs.wireshark;
+ };
+
+ # With the virtual camera, so OBS's output can be used as a webcam in Zoom
+ programs.obs-studio = {
+   enable = true;
+   enableVirtualCamera = true;
  };
 
  networking.networkmanager.enable = true;
@@ -215,6 +227,8 @@ in
  environment.sessionVariables = {
    RUSTUP_HOME = "$HOME/${xdg.dataHome}/rustup";
    CARGO_HOME = "$HOME/${xdg.dataHome}/cargo";
+   # Wine's prefix (default ~/.wine)
+   WINEPREFIX = "$HOME/${xdg.dataHome}/wine";
  };
  environment.extraInit = ''
    # For anything installed with `cargo install`
@@ -262,7 +276,7 @@ in
          xdg.configHome
          xdg.dataHome
          xdg.stateHome
-         xdg.cacheHome
+         # Not xdg.cacheHome: persistence.nix has its own rule for it
          "${xdg.stateHome}/gdb" # gdb won't create its history file's directory
          "${xdg.configHome}/gh"
          "${xdg.stateHome}/gh"

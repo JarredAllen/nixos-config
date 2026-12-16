@@ -25,6 +25,22 @@ let
     # $XDG_DATA_HOME/claude, and uninstalling it deletes that directory
     "${xdg.configHome}/claude" = "claude-code"; # Claude Code's CLAUDE_CONFIG_DIR
     "${xdg.configHome}/Slack" = "Slack"; # caches split out by dataCaches
+    "${xdg.configHome}/GIMP" = "GIMP";
+    "${xdg.configHome}/obs-studio" = "obs-studio"; # scenes, profiles, logs
+    "${xdg.configHome}/libreoffice" = "libreoffice"; # user profile
+    "${xdg.configHome}/vlc" = "vlc-config"; # Not "vlc": VLC uses $XDG_DATA_HOME/vlc itself
+    # Menus that Wine adds for programs installed in it
+    "${xdg.configHome}/menus" = "menus";
+    ".zoom" = "zoom"; # Zoom's login, chats and downloads
+    "${xdg.configHome}/Logic" = "Logic"; # Saleae Logic 2; caches split out by dataCaches
+  };
+
+  # Single files, for programs that keep a file directly in ~/.config. Only for
+  # programs that write through the link (Qt's QSettings does) rather than
+  # replacing it.
+  dataFileLinks = {
+    "${xdg.configHome}/zoomus.conf" = "zoom-config/zoomus.conf";
+    "${xdg.configHome}/zoom.conf" = "zoom-config/zoom.conf";
   };
 
   # Caches inside a dataLinks directory, linked out to the (unpersisted) cache
@@ -40,6 +56,12 @@ let
       "GPUCache"
       "GPUPersistentCache"
       "Service Worker/CacheStorage"
+    ];
+    Logic = [
+      "Cache"
+      "Code Cache"
+      "DawnCache"
+      "GPUCache"
     ];
   };
 
@@ -76,8 +98,7 @@ in
 
   config = {
     # Programs following the XDG base directory spec keep their data and state
-    # here. Config and cache are not persisted: config comes from the NixOS
-    # configuration.
+    # here. Config is not persisted: it comes from the NixOS configuration.
     persistence.home = [
       "Documents"
       "Music"
@@ -87,6 +108,9 @@ in
       ".gnupg"
       xdg.dataHome
       xdg.stateHome
+      # On disk only to keep it out of RAM (/ is a tmpfs); emptied every boot
+      # by the tmpfiles rule below.
+      xdg.cacheHome
     ];
     persistence.system = [
       # Without these (and machine-id), `journalctl -b -1` has nothing to show
@@ -177,11 +201,25 @@ in
     };
 
     systemd.tmpfiles.rules =
-      lib.concatLists (
+      # Empty the cache at boot. `!` limits this to boot: `nixos-rebuild
+      # switch` also runs `systemd-tmpfiles --remove`, and would otherwise
+      # empty it under running programs. Other rules then recreate what they
+      # need in it (tmpfiles removes before it creates).
+      [ "D! ${home}/${xdg.cacheHome} 0700 ${user} ${group} -" ]
+      ++ lib.concatLists (
         lib.mapAttrsToList (path: dir: [
           "d ${home}/${xdg.dataHome}/${dir} 0700 ${user} ${group} -"
           "L+ ${home}/${path} - - - - ${home}/${xdg.dataHome}/${dir}"
         ]) dataLinks
+      )
+      ++ lib.unique (
+        lib.concatLists (
+          lib.mapAttrsToList (path: file: [
+            "d ${home}/${xdg.dataHome}/${dirOf file} 0700 ${user} ${group} -"
+            "f ${home}/${xdg.dataHome}/${file} 0600 ${user} ${group} -"
+            "L+ ${home}/${path} - - - - ${home}/${xdg.dataHome}/${file}"
+          ]) dataFileLinks
+        )
       )
       # Paths are quoted, and spaces escaped in link targets, since cache names
       # like "Code Cache" have them.

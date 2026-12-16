@@ -54,24 +54,46 @@
 
   persistence.home = [ ".aws" ];
 
+  # Firmware: rules for debug probes. They give the logged-in user access
+  # (uaccess), and the plugdev group they also name covers SSH sessions.
+  services.udev.packages = with pkgs; [
+    openocd # most CMSIS-DAP, J-Link and ST-Link probes
+    probe-rs-tools
+    stlink
+  ];
+  users.groups.plugdev = { };
+  users.users.jarred.extraGroups = [ "plugdev" ];
+  # Saleae Logic 2, with its udev rules
+  hardware.saleae-logic.enable = true;
+
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
   environment.systemPackages = with pkgs; [
     alsa-utils
     awscli2
+    can-utils
     corepack_24
     diesel-cli
     docker-compose
+    dtc # device tree compiler
+    gcc-arm-embedded # arm-none-eabi-*
     gccmakedep
     gnumake
     gnupg
     imake
     makedepend
     nodejs_24
+    openocd
     pkg-config
     playerctl
+    # aarch64-unknown-linux-{gnu,musl}-*
+    pkgsCross.aarch64-multiplatform.buildPackages.gcc
+    pkgsCross.aarch64-multiplatform-musl.buildPackages.gcc
+    probe-rs-tools
+    qemu
     slack
+    stlink
     uv
     wget
     xvfb-run
