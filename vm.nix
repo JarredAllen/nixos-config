@@ -4,6 +4,8 @@
 {
   imports = [ ./base.nix ];
 
+  nixpkgs.hostPlatform = "x86_64-linux";
+
   # Ensure enough disk and memory if running in a VM
   virtualisation.vmVariant.virtualisation = {
     diskSize = 64 * 1024; # MiB

@@ -199,5 +199,9 @@ in
 
  hardware.enableRedistributableFirmware = true;
 
- system.stateVersion = "26.05";
+ # flake.nix pins nixpkgs; nixosSystem also points the registry and NIX_PATH
+ # (`nix shell nixpkgs#...`, `nix-shell -p`) at that same pinned nixpkgs.
+ nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+ system.stateVersion = "26.11";
 }

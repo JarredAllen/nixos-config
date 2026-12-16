@@ -17,7 +17,6 @@
   # at /mnt/nix, and the ESP at /mnt/boot.
   boot.initrd.luks.devices.cryptroot = {
     device = "/dev/disk/by-partlabel/cryptroot";
-    preLVM = true;
     # TRIM for the SSD. Reveals which blocks are in use, but not their contents.
     allowDiscards = true;
   };
