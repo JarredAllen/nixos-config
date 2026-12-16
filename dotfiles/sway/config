@@ -180,6 +180,8 @@ input type:touchpad natural_scroll enabled
 # Auto-start applications on boot
 exec firefox
 exec thunderbird
+# Notification daemon (for notify-send)
+exec mako
 # Auto-start SSH agent
 exec ~/.config/sway/scripts/ssh-agent-start.sh
 

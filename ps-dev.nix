@@ -6,8 +6,12 @@
     ./base.nix
     # Generated on the laptop with `nixos-generate-config --no-filesystems`, so
     # it only has kernel modules and microcode; the disks are declared below.
+    # `git add` it after generating: flakes ignore untracked files.
     ./hardware-configuration.nix
   ];
+
+  # Matches the flake output, so `nixos-rebuild switch --flake .` picks it
+  networking.hostName = "ps-dev";
 
   # Full-disk encryption: LVM on LUKS, so /persist and swap unlock with one
   # passphrase. Only the ESP is unencrypted. Partitioning (see the partlabels):

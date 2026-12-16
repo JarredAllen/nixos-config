@@ -21,6 +21,9 @@ let
   dataLinks = {
     "${xdg.configHome}/mozilla" = "mozilla"; # Firefox
     "${xdg.configHome}/thunderbird" = "thunderbird";
+    # Not "claude": the native installer keeps its binaries in
+    # $XDG_DATA_HOME/claude, and uninstalling it deletes that directory
+    "${xdg.configHome}/claude" = "claude-code"; # Claude Code's CLAUDE_CONFIG_DIR
   };
 
   # "a/b/c" -> [ "a" "a/b" ], the directories above a path
@@ -76,7 +79,11 @@ in
     ]
     ++ lib.optional config.virtualisation.docker.enable "/var/lib/docker"
     ++ lib.optional config.networking.networkmanager.enable "/etc/NetworkManager/system-connections"
-    ++ lib.optional config.hardware.bluetooth.enable "/var/lib/bluetooth";
+    ++ lib.optional config.hardware.bluetooth.enable "/var/lib/bluetooth"
+    # Node key and login, so the machine doesn't re-register every boot
+    ++ lib.optional config.services.tailscale.enable "/var/lib/tailscale"
+    # Configured printers
+    ++ lib.optional config.services.printing.enable "/var/lib/cups";
 
     fileSystems = {
       "/" = tmpfsRoot;

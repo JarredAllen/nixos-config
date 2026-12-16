@@ -83,11 +83,17 @@ in
     extraGroups = [
     "wheel"
     "docker"
+    "networkmanager"
+    "wireshark"
     ];
   };
 
+  nixpkgs.config.allowUnfree = true;
+
   environment.systemPackages = with pkgs; [
     actionlint
+    autoconf
+    automake
     bat
     bubblewrap
     cargo-binutils
@@ -95,36 +101,63 @@ in
     cargo-outdated
     cargo-udeps
     (lib.lowPrio clang)
+    clang-tools # clang-format, clangd
+    claude-code
+    cmake
     cowsay
     curl
     difftastic
+    dotnet-sdk
     fd
     file
     fortune
     gcc
     gdb
-    git
+    gh
     graphviz
+    helix
+    hexedit
     imagemagick
+    iperf3
+    jdk21
+    jq
+    libnotify # notify-send, for `alert` and `timer` in bash_aliases
+    libtool
     llvm
     lz4
+    mako # notification daemon, started by the sway config
+    meson
     mergiraf
+    mold
+    moreutils
     musl.dev
+    net-tools # ifconfig, for `ips` in bash_aliases
+    ninja
     nodejs
+    openvpn
+    protobuf
     python3
     (lib.lowPrio python314)
     ripgrep
     ruff
     rustup
     sd
+    shellcheck
     slurp
+    sqlite
     swappy
     taplo
+    texliveMedium
     tmux
+    traceroute
+    typst
     unzip
+    valgrind
     vim-full
     waybar
+    wireguard-tools
     yq
+    zig
     zip
     zstd
   ];
@@ -135,8 +168,32 @@ in
  # try to write to the read-only ~/.gitconfig)
  programs.git = {
    enable = true;
+   package = pkgs.gitFull; # includes gitk
    lfs.enable = true;
  };
+
+ # Wireshark with its GUI; members of the wireshark group can capture
+ programs.wireshark = {
+   enable = true;
+   package = pkgs.wireshark;
+ };
+
+ networking.networkmanager.enable = true;
+ services.tailscale.enable = true;
+
+ time.timeZone = "America/Los_Angeles";
+
+ # Audio (pactl in the sway config and waybar talk to pipewire-pulse)
+ security.rtkit.enable = true;
+ services.pipewire = {
+   enable = true;
+   alsa.enable = true;
+   pulse.enable = true;
+ };
+
+ hardware.bluetooth.enable = true;
+ services.printing.enable = true;
+ services.fwupd.enable = true;
 
  # install_docker_engine
  virtualisation.docker.enable = true;
@@ -174,6 +231,9 @@ in
    XDG_CACHE_HOME = "$HOME/${xdg.cacheHome}";
    # gdb doesn't follow the spec on its own
    GDBHISTFILE = "$HOME/${xdg.stateHome}/gdb/history";
+   # Claude Code doesn't either; this moves ~/.claude and ~/.claude.json
+   # (settings, credentials, history) here
+   CLAUDE_CONFIG_DIR = "$HOME/${xdg.configHome}/claude";
  };
 
  systemd.tmpfiles.rules =
