@@ -157,13 +157,18 @@ function start_agent {
         . "${SSH_ENV}" > /dev/null
         ssh-add -t 432000 ;
 }
-if [ -f "${SSH_ENV}" ]; then
-        . "${SSH_ENV}" > /dev/null
-        ps -ef | grep ${SSH_AGENT_PID} | grep ssh-agent$ > /dev/null || {
-                start_agent;
-        }
-else
-        start_agent;
+# Only when there's no agent already (e.g. the keyring's on NixOS, or a
+# forwarded one); `ssh-add -l` exits 2 when it can't reach an agent.
+ssh-add -l &> /dev/null
+if [ $? -eq 2 ]; then
+    if [ -f "${SSH_ENV}" ]; then
+            . "${SSH_ENV}" > /dev/null
+            ps -ef | grep ${SSH_AGENT_PID} | grep ssh-agent$ > /dev/null || {
+                    start_agent;
+            }
+    else
+            start_agent;
+    fi
 fi
 
 # Set a configuration file for ripgrep

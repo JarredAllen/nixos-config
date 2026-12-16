@@ -182,8 +182,6 @@ exec firefox
 exec thunderbird
 # Notification daemon (for notify-send)
 exec mako
-# Auto-start SSH agent
-exec ~/.config/sway/scripts/ssh-agent-start.sh
 
 # Put applications in the right workspaces. `class` matches Xwayland windows,
 # `app_id` matches native Wayland ones.

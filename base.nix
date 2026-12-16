@@ -66,6 +66,10 @@ let
     "${xdg.configHome}/foot" = ./dotfiles/foot;
     "${xdg.configHome}/git" = ./dotfiles/git;
     "${xdg.configHome}/gdb" = ./dotfiles/gdb;
+    # Only config.yml: gh writes hosts.yml (see the tmpfiles rules below).
+    # `gh config set` without -h fails on the read-only link; edit it here.
+    "${xdg.configHome}/gh/config.yml" = ./dotfiles/gh/config.yml;
+    "${xdg.configHome}/jj" = ./dotfiles/jj;
     "${xdg.configHome}/ripgrep.conf" = ./dotfiles/ripgrep.conf;
     "${xdg.configHome}/sway" = ./dotfiles/sway;
     "${xdg.configHome}/waybar" = ./dotfiles/waybar;
@@ -191,6 +195,13 @@ in
    pulse.enable = true;
  };
 
+ # Secret Service keyring, for gh, Chrome, Slack, VS Code, etc. The login PAM
+ # stack (which greetd uses) unlocks it with the login password. Its keyrings
+ # live in $XDG_DATA_HOME/keyrings, which is persisted.
+ services.gnome.gnome-keyring.enable = true;
+ # Its SSH agent (gcr-ssh-agent) is on by default with it; SSH_AUTH_SOCK is set
+ # in environment.extraInit below.
+
  hardware.bluetooth.enable = true;
  services.printing.enable = true;
  services.fwupd.enable = true;
@@ -205,9 +216,16 @@ in
    RUSTUP_HOME = "$HOME/${xdg.dataHome}/rustup";
    CARGO_HOME = "$HOME/${xdg.dataHome}/cargo";
  };
- # For anything installed with `cargo install`
  environment.extraInit = ''
+   # For anything installed with `cargo install`
    export PATH="$PATH:$CARGO_HOME/bin"
+
+   # The keyring's SSH agent. Its unit only exports SSH_AUTH_SOCK to systemd's
+   # environment, which sway (started by greetd) doesn't inherit. Left alone
+   # when already set, e.g. by agent forwarding.
+   if [ -z "$SSH_AUTH_SOCK" ] && [ -n "$XDG_RUNTIME_DIR" ]; then
+     export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/gcr/ssh"
+   fi
  '';
 
  programs.sway.enable = true;
@@ -246,6 +264,8 @@ in
          xdg.stateHome
          xdg.cacheHome
          "${xdg.stateHome}/gdb" # gdb won't create its history file's directory
+         "${xdg.configHome}/gh"
+         "${xdg.stateHome}/gh"
          ".vim"
          "bin"
        ]
@@ -255,6 +275,12 @@ in
    ++ [
      # tmux.conf sources this; create it empty so tmux doesn't warn
      "f ${home}/${xdg.configHome}/tmux.local.conf 0644 ${user} ${group} -"
+     # gh's logins (the tokens themselves are in the keyring), kept in
+     # persisted state; gh writes through the link. Seeded on first boot: if
+     # hosts.yml is empty, gh's first write also rewrites config.yml, which
+     # fails on the read-only link.
+     "f ${home}/${xdg.stateHome}/gh/hosts.yml 0600 ${user} ${group} - github.com: {}"
+     "L+ ${home}/${xdg.configHome}/gh/hosts.yml - - - - ${home}/${xdg.stateHome}/gh/hosts.yml"
    ];
 
  hardware.enableRedistributableFirmware = true;
