@@ -71,6 +71,7 @@
     nodejs_24
     pkg-config
     playerctl
+    slack
     uv
     wget
     xvfb-run

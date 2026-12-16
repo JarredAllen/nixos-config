@@ -24,6 +24,23 @@ let
     # Not "claude": the native installer keeps its binaries in
     # $XDG_DATA_HOME/claude, and uninstalling it deletes that directory
     "${xdg.configHome}/claude" = "claude-code"; # Claude Code's CLAUDE_CONFIG_DIR
+    "${xdg.configHome}/Slack" = "Slack"; # caches split out by dataCaches
+  };
+
+  # Caches inside a dataLinks directory, linked out to the (unpersisted) cache
+  # directory, for programs like Electron apps that keep caches with their
+  # data. If a program replaces a link with a real directory, that cache just
+  # persists until the next boot restores the link.
+  dataCaches = {
+    Slack = [
+      "Cache"
+      "Code Cache"
+      "DawnGraphiteCache"
+      "DawnWebGPUCache"
+      "GPUCache"
+      "GPUPersistentCache"
+      "Service Worker/CacheStorage"
+    ];
   };
 
   # "a/b/c" -> [ "a" "a/b" ], the directories above a path
@@ -159,11 +176,36 @@ in
         '') cfg.system;
     };
 
-    systemd.tmpfiles.rules = lib.concatLists (
-      lib.mapAttrsToList (path: dir: [
-        "d ${home}/${xdg.dataHome}/${dir} 0700 ${user} ${group} -"
-        "L+ ${home}/${path} - - - - ${home}/${xdg.dataHome}/${dir}"
-      ]) dataLinks
-    );
+    systemd.tmpfiles.rules =
+      lib.concatLists (
+        lib.mapAttrsToList (path: dir: [
+          "d ${home}/${xdg.dataHome}/${dir} 0700 ${user} ${group} -"
+          "L+ ${home}/${path} - - - - ${home}/${xdg.dataHome}/${dir}"
+        ]) dataLinks
+      )
+      # Paths are quoted, and spaces escaped in link targets, since cache names
+      # like "Code Cache" have them.
+      ++ lib.unique (
+        lib.concatLists (
+          lib.mapAttrsToList (
+            dir: caches:
+            let
+              data = "${home}/${xdg.dataHome}/${dir}";
+              cache = "${home}/${xdg.cacheHome}/${dir}";
+              dirRule = path: ''d "${path}" 0700 ${user} ${group} -'';
+            in
+            [ (dirRule cache) ]
+            ++ lib.concatMap (
+              sub:
+              # Created as the user, since tmpfiles would create them as root
+              map (a: dirRule "${data}/${a}") (ancestors sub)
+              ++ map (a: dirRule "${cache}/${a}") (ancestors sub ++ [ sub ])
+              ++ [
+                ''L+ "${data}/${sub}" - - - - ${lib.replaceStrings [ " " ] [ "\\x20" ] "${cache}/${sub}"}''
+              ]
+            ) caches
+          ) dataCaches
+        )
+      );
   };
 }
