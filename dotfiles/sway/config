@@ -7,6 +7,12 @@ set $mod Mod4
 
 font pango:DejaVu Sans Mono 12
 
+# Lock the screen before any sleep (lid, hibernate, systemctl suspend), and
+# suspend after 10 minutes idle
+exec swayidle -w \
+    timeout 600 'systemctl suspend' \
+    before-sleep 'sh ~/.config/sway/scripts/lock.sh'
+
 # Use pactl to adjust volume in PulseAudio. (waybar picks up the change itself.)
 bindsym XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +5%
 bindsym XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -5%
@@ -230,12 +236,11 @@ bindsym $mod+m mode "move_workspace"
 
 # Lock, Logout, shutdown, suspend, etc.
 set $lockscript "sh ~/.config/sway/scripts/lock.sh"
-set $suspendscript "sh ~/.config/sway/scripts/suspend.sh"
 set $system_power "(l) Lock; (e) Logout; (S) Suspend; (h) Hibernate; (r) Reboot; (s) Shutdown"
 mode $system_power {
     bindsym $mod+l exec $lockscript, mode "default"
     bindsym $mod+e exec swaymsg exit, mode "default"
-    bindsym $mod+Shift+s exec $suspendscript, mode "default"
+    bindsym $mod+Shift+s exec systemctl suspend, mode "default"
     bindsym $mod+h exec systemctl hibernate, mode "default"
     bindsym $mod+r exec systemctl reboot, mode "default"
     bindsym $mod+s exec systemctl poweroff, mode "default"

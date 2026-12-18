@@ -26,7 +26,7 @@
             "playing": "▶",
             "paused": "⏸"
         },
-        "title-len": "20",
+        "title-len": 20,
         "tooltip-format": "{player}: {artist} - {album} - {title} ({position}/{length})"
     },
     "pulseaudio": {
@@ -60,7 +60,11 @@
     "clock": {
         "format": "{:%H:%M}",
         "tooltip-format": "{:%Y-%m-%d %Z}\n<tt>{calendar}</tt>",
-        "today": "<span color='#ffcc66'><b>{}</b></span>"
+        "calendar": {
+            "format": {
+                "today": "<span color='#ffcc66'><b>{}</b></span>"
+            }
+        }
     },
     "tray": {}
 }
