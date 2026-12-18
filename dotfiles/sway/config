@@ -220,11 +220,11 @@ mode "move_workspace" {
     bindsym $mod+9 workspace number $ws9
     bindsym $mod+0 workspace number $ws10
 
-    # back to normal: Enter or Escape or $mod+r
+    # back to normal: Enter or Escape or $mod+m again
     bindsym Return mode "default"
     bindsym Escape mode "default"
     bindsym $mod+Escape mode "default"
-    bindsym $mod+r mode "default"
+    bindsym $mod+m mode "default"
 }
 bindsym $mod+m mode "move_workspace"
 
@@ -240,9 +240,10 @@ mode $system_power {
     bindsym $mod+r exec systemctl reboot, mode "default"
     bindsym $mod+s exec systemctl poweroff, mode "default"
 
-    # back to normal: Enter or Escape
+    # back to normal: Enter or Escape or $mod+x again
     bindsym Return mode "default"
     bindsym Escape mode "default"
+    bindsym $mod+x mode "default"
 }
 bindsym $mod+x mode $system_power
 # Lock when Mod+Shift+X is pressed
