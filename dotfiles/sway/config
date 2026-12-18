@@ -7,9 +7,6 @@ set $mod Mod4
 
 font pango:DejaVu Sans Mono 12
 
-# Lock the screen before suspend
-exec swayidle -w before-sleep 'sh ~/.config/sway/scripts/lock.sh'
-
 # Use pactl to adjust volume in PulseAudio. (waybar picks up the change itself.)
 bindsym XF86AudioRaiseVolume exec pactl set-sink-volume @DEFAULT_SINK@ +5%
 bindsym XF86AudioLowerVolume exec pactl set-sink-volume @DEFAULT_SINK@ -5%
